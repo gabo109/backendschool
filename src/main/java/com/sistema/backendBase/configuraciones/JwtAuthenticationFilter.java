@@ -13,6 +13,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sistema.backendBase.servicios.impl.UserDetailsServiceImpl;
 import java.io.IOException;
 
@@ -40,7 +42,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 username = this.jwtUtil.extractUsername(jwtToken);
             } catch (ExpiredJwtException exception) {
-                System.out.println("El token ha expirado");
+                // Construir respuesta de token expirado
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                // Opcional: cabecera para que el frontend lo detecte fácilmente
+                response.setHeader("X-Session-Expired", "true");
+
+                var body = new ErrorResponse("token_expired", "Sesión expirada, por favor vuelve a iniciar sesión.");
+                ObjectMapper mapper = new ObjectMapper();
+                mapper.writeValue(response.getWriter(), body);
+                return; // no continuar la cadena de filtros
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -64,4 +75,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         filterChain.doFilter(request, response);
     }
+}
+
+class ErrorResponse {
+    private String error;
+    private String message;
+
+    public ErrorResponse(String error, String message) {
+        this.error = error;
+        this.message = message;
+    }
+    // getters y setters
+    public String getError() { return error; }
+    public void setError(String error) { this.error = error; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
 }
